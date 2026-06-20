@@ -74,6 +74,78 @@ struct TranscriptReconcilerTests {
         #expect(reconciled.systemSegments.count == 3)
     }
 
+    @Test("keeps system turns written entirely in Cyrillic")
+    func keepsCyrillicSystemTurns() {
+        let system = [
+            SpeechSegment(start: 0.0, end: 1.5, text: "Добро пожаловать на встречу."),
+            SpeechSegment(start: 2.0, end: 4.0, text: "Сегодня обсудим результаты проекта.")
+        ]
+
+        let reconciled = TranscriptReconciler.reconcile(
+            micTurns: [],
+            systemSegments: system,
+            diarizationSegments: nil
+        )
+
+        #expect(reconciled.systemSegments.map(\.text) == [
+            "Добро пожаловать на встречу.",
+            "Сегодня обсудим результаты проекта."
+        ])
+    }
+
+    @Test("keeps distinct overlapping Cyrillic turns")
+    func keepsDistinctOverlappingCyrillicTurns() {
+        let system = [
+            SpeechSegment(start: 0.0, end: 1.0, text: "Да"),
+            SpeechSegment(start: 0.2, end: 1.2, text: "Нет")
+        ]
+
+        let reconciled = TranscriptReconciler.reconcile(
+            micTurns: [],
+            systemSegments: system,
+            diarizationSegments: nil
+        )
+
+        #expect(reconciled.systemSegments.map(\.text) == ["Да", "Нет"])
+    }
+
+    @Test("deduplicates a short Cyrillic turn contained in an overlapping longer turn")
+    func deduplicatesContainedCyrillicTurn() {
+        let system = [
+            SpeechSegment(start: 0.0, end: 1.0, text: "проект"),
+            SpeechSegment(start: 0.1, end: 1.5, text: "обсудим проект сегодня")
+        ]
+
+        let reconciled = TranscriptReconciler.reconcile(
+            micTurns: [],
+            systemSegments: system,
+            diarizationSegments: nil
+        )
+
+        #expect(reconciled.systemSegments.map(\.text) == ["обсудим проект сегодня"])
+    }
+
+    @Test("keeps mixed Russian text and technical terms unchanged")
+    func keepsMixedRussianText() {
+        let system = [
+            SpeechSegment(
+                start: 0.0,
+                end: 2.0,
+                text: "Продвигаем проекты через SEO и используем чистые IP."
+            )
+        ]
+
+        let reconciled = TranscriptReconciler.reconcile(
+            micTurns: [],
+            systemSegments: system,
+            diarizationSegments: nil
+        )
+
+        #expect(reconciled.systemSegments.map(\.text) == [
+            "Продвигаем проекты через SEO и используем чистые IP."
+        ])
+    }
+
     private func makeDiarSeg(speakerId: String, start: Float, end: Float) -> TimedSpeakerSegment {
         TimedSpeakerSegment(
             speakerId: speakerId,
